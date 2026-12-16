@@ -1,5 +1,6 @@
 # GitHub Actions Workflow created for handling the release process based on the draft release prepared with the Build workflow.
-# Running the publishPlugin task requires all following secrets to be provided: PUBLISH_TOKEN, PRIVATE_KEY, PRIVATE_KEY_PASSWORD, CERTIFICATE_CHAIN.
+# The Build workflow signs the plugin (SIGNING_KEY, SIGNING_KEY_PASSWORD) and attaches it to the draft; this workflow publishes
+# that signed archive to JetBrains Marketplace as it is, which requires the PUBLISH_TOKEN secret.
 # See https://plugins.jetbrains.com/docs/intellij/plugin-signing.html for more information.
 
 name: Release
@@ -17,6 +18,7 @@ jobs:
     name: Publish Plugin
     runs-on: ubuntu-latest
     permissions:
+      attestations: read
       contents: write
       pull-requests: write
     steps:
@@ -45,13 +47,23 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
 
-      # Verify the plugin before publishing
-      - name: Verify plugin
+      # Fetch the signed archive the Build workflow attached to the release draft, and check against the
+      # immutable release's attestation that it is the asset the release was published with.
+      # It was verified by the Build workflow before the draft was created, so it is not rebuilt or reverified here.
+      - name: Download signed plugin
+        id: archive
         env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew verifyPlugin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -ex
+
+          gh release download "$TAG" --pattern '*-signed.zip' --dir "$RUNNER_TEMP/release"
+          ARCHIVE="$(ls "$RUNNER_TEMP"/release/*-signed.zip)"
+          gh release verify-asset "$TAG" "$ARCHIVE"
+
+          echo "path=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
       # Set environment variables
       - name: Export Properties
@@ -115,17 +127,9 @@ jobs:
             gh pr comment "$existing_pr" --body "Updated changelog after rerun" || true
           fi
           
-      # Pull request created, publish the plugin to JetBrains Marketplace
+      # Pull request created, publish the release's signed archive to JetBrains Marketplace
       - name: Publish Plugin
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew publishPlugin
-
-      # Upload build artifact as a release asset
-      - name: Upload Release Asset
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" ./build/distributions/*
+        run: ./gradlew publishPlugin "-PpublishArchive=${{ steps.archive.outputs.path }}"
 

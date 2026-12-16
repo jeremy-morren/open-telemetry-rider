@@ -91,6 +91,24 @@ jobs:
           name: ${{ steps.artifact.outputs.filename }}
           path: ./build/distributions/content/*/*
 
+      # Sign the plugin just built. Releases are immutable, so these archives are attached to the release draft
+      # and published to JetBrains Marketplace as they are, never rebuilt.
+      - name: Sign plugin
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew signPlugin
+
+      # Store the unsigned and signed archives for the release draft
+      - name: Upload release archives
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-archives
+          path: ./build/distributions/*.zip
+          if-no-files-found: error
+
   # Run tests and upload a code coverage report
   test:
     name: Test
@@ -306,7 +324,16 @@ jobs:
             echo "Tag $TAG does not exist"
           fi
 
-      # Create a new release draft which is not publicly visible and requires manual acceptance
+      # Fetch the archives signed by the build job
+      - name: Download release archives
+        if: steps.release_exists.outputs.published_exists != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: release-archives
+          path: release-archives
+
+      # Create a new release draft which is not publicly visible and requires manual acceptance.
+      # The archives are attached now: once published, an immutable release cannot take new assets.
       - name: Create Release Draft
         if: steps.release_exists.outputs.published_exists != 'true'
         env:
@@ -320,4 +347,5 @@ jobs:
             --notes "$(cat << 'EOM'
           ${{ needs.build.outputs.changelog }}
           EOM
-          )"
+          )" \
+            release-archives/*.zip

@@ -287,9 +287,19 @@ tasks.withType<BuildSearchableOptionsTask>().configureEach {
     }
 }
 
+// The release workflow publishes the signed archive attached to the GitHub release (`-PpublishArchive=<zip>`),
+// so what reaches the Marketplace is exactly what the release holds, rather than a fresh build of the tag.
+val publishArchive = providers.gradleProperty("publishArchive")
+
 tasks {
     publishPlugin {
-        dependsOn(patchChangelog)
+        if (publishArchive.isPresent) {
+            archiveFiles.setFrom(publishArchive)
+            // Drop the default dependencies on buildPlugin/signPlugin, so nothing is rebuilt.
+            setDependsOn(emptyList<Any>())
+        } else {
+            dependsOn(patchChangelog)
+        }
     }
 }
 
