@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Added support for Rider `2026.3` (build version `263.*`).
+
 ## [1.0.6] - 2026-10-14
 
 - Upgraded to Rider `2026.2` (build version `262.*`). Rider `2026.1` and earlier are no longer supported.

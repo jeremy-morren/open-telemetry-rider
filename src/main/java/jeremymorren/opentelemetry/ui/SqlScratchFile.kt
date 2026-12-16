@@ -4,7 +4,7 @@ import com.intellij.ide.scratch.ScratchFileService
 import com.intellij.ide.scratch.ScratchRootType
 import com.intellij.lang.Language
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import jeremymorren.opentelemetry.models.Telemetry
@@ -50,7 +50,7 @@ object SqlScratchFile {
                 text
             )
             if (file != null) {
-                FileEditorManager.getInstance(project).openFile(file, true)
+                OpenFileDescriptor(project, file).navigate(true)
             }
         } catch (ex: Exception) {
             LOG.warn("Failed to open SQL in a scratch file", ex)

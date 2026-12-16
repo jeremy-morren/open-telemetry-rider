@@ -8,7 +8,7 @@ import org.jetbrains.annotations.PropertyKey
 private const val BUNDLE = "messages.OpenTelemetryBundle"
 
 /** Localized UI strings for the plugin, loaded from `messages/OpenTelemetryBundle.properties`. */
-object OpenTelemetryBundle : DynamicBundle(BUNDLE) {
+object OpenTelemetryBundle : DynamicBundle(OpenTelemetryBundle::class.java, BUNDLE) {
     @JvmStatic
     fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any): String =
         getMessage(key, *params)
