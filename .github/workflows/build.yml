@@ -21,6 +21,11 @@ jobs:
     if: ${{ ! contains(github.head_ref, 'changelog-update') }}
     name: Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Required by actions/attest to sign and store the build provenance attestation
+      id-token: write
+      attestations: write
     outputs:
       version: ${{ steps.properties.outputs.version }}
       changelog: ${{ steps.properties.outputs.changelog }}
@@ -100,13 +105,31 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew signPlugin
 
-      # Store the unsigned and signed archives for the release draft
+      # Attest the build provenance of the unsigned and signed archives (one attestation covering both)
+      - name: Attest build provenance
+        id: attest
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@v4
+        with:
+          subject-path: ./build/distributions/*.zip
+
+      # Ship the attestation's Sigstore bundle alongside the archives, so it can be verified offline
+      - name: Add attestation bundle
+        if: github.event_name != 'pull_request'
+        env:
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+          BUNDLE_NAME: ${{ steps.artifact.outputs.filename }}.sigstore.json
+        run: cp "$BUNDLE_PATH" "./build/distributions/$BUNDLE_NAME"
+
+      # Store the archives and the attestation bundle for the release draft
       - name: Upload release archives
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: release-archives
-          path: ./build/distributions/*.zip
+          path: |
+            ./build/distributions/*.zip
+            ./build/distributions/*.sigstore.json
           if-no-files-found: error
 
   # Run tests and upload a code coverage report
@@ -324,7 +347,7 @@ jobs:
             echo "Tag $TAG does not exist"
           fi
 
-      # Fetch the archives signed by the build job
+      # Fetch the archives signed by the build job, and their attestation bundle
       - name: Download release archives
         if: steps.release_exists.outputs.published_exists != 'true'
         uses: actions/download-artifact@v8
@@ -348,4 +371,4 @@ jobs:
           ${{ needs.build.outputs.changelog }}
           EOM
           )" \
-            release-archives/*.zip
+            release-archives/*
