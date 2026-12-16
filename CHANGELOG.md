@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-16
+
 - Added support for Rider `2026.3` (build version `263.*`).
 
 ## [1.0.6] - 2026-10-14
@@ -70,7 +72,8 @@
 - Initial release of the Open Telemetry debug logs viewer for Rider plugin.
 - Support metrics, activities and logs viewing.
 
-[Unreleased]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.7...HEAD
+[1.0.7]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/jeremy-morren/open-telemetry-rider/compare/v1.0.2...v1.0.4
