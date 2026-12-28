@@ -4,7 +4,10 @@ import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.BuildSearchableOptionsTask
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.net.URI
+import java.net.URL
 
 // Get the plugin properties from the gradle.properties file
 group = providers.gradleProperty("pluginGroup").get()
@@ -58,8 +61,29 @@ abstract class DownloadOtlpProtoTask : DefaultTask() {
         protoFiles.get().forEach { relativePath ->
             val targetFile = targetRoot.resolve(relativePath)
             targetFile.parentFile.mkdirs()
-            URI("$baseUrl/$relativePath").toURL().openStream().use { input ->
-                targetFile.outputStream().use { output -> input.copyTo(output) }
+            downloadWithRetry(URI("$baseUrl/$relativePath").toURL(), targetFile)
+        }
+    }
+
+    /** GitHub occasionally answers with a transient 5xx/429, which should not fail the whole build. */
+    private fun downloadWithRetry(url: URL, targetFile: File) {
+        val maxAttempts = 5
+        for (attempt in 1..maxAttempts) {
+            try {
+                val connection = url.openConnection()
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                connection.getInputStream().use { input ->
+                    targetFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                return
+            } catch (ex: FileNotFoundException) {
+                throw ex // 404: the file or version does not exist, so retrying cannot help
+            } catch (ex: IOException) {
+                if (attempt == maxAttempts) throw ex
+                val delaySeconds = 1L shl attempt // 2, 4, 8, 16
+                logger.warn("Download failed (attempt $attempt of $maxAttempts), retrying in ${delaySeconds}s: ${ex.message}")
+                Thread.sleep(delaySeconds * 1000)
             }
         }
     }
